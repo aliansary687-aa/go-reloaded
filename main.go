@@ -8,16 +8,13 @@ import (
 	"unicode"
 )
 
-// main.go
-
 func main() {
-	// 1. Check that exactly 2 arguments were provided (input and output file)
-	//    If not, print usage message and return
+
 	if len(os.Args) != 3 {
 		fmt.Println("Error : Invalid number of arguments")
 		return
 	}
-	// 2. Read the input file into a string
+
 	inputFile := os.Args[1]
 	inputText, err := readFile(inputFile)
 	if err != nil {
@@ -26,9 +23,8 @@ func main() {
 
 	}
 
-	// 3. (Transformations will go here in later milestones)
 	finalText := processText(inputText)
-	// 4. Write the result string to the output file
+
 	outputFile := os.Args[2]
 	err = writeFile(outputFile, finalText)
 	if err != nil {
@@ -39,42 +35,32 @@ func main() {
 }
 
 func readFile(filename string) (string, error) {
-	// Read the file
-	// Convert the result to a string and return it
+
 	data, err := os.ReadFile(filename)
 	return string(data), err
 }
 
 func processText(text string) string {
-	// 1. Split text into words using strings.Fields
+
 	words := strings.Fields(text)
 
-	// 2. Run processModifiers (hex, bin, up, low, cap, numbered variants)
 	processedWords := processModifiers(words)
 
-	// 3. Run fixPunctuation
 	processedWords = fixPunctuation(processedWords)
 
-	// 4. Run fixQuotes
 	processedWords = fixQuotes(processedWords)
 
-	// 5. Run fixArticles
 	processedWords = fixArticles(processedWords)
 
-	// 6. Join words back into a string with single spaces between them
-	//    Return the result
 	return strings.Join(processedWords, " ")
 }
 
 func writeFile(filename string, content string) error {
-	// Write the content to the file with appropriate permissions
 	err := os.WriteFile(filename, []byte(content), 0664)
 	return err
 }
 func hexToDecimal(s string) string {
-	// Parse s as a base-16 integer
-	// If parsing fails, return s unchanged
-	// Convert the result back to a decimal string and return it
+
 	parsedNum, err := strconv.ParseInt(s, 16, 64)
 	if err != nil {
 		return s
@@ -83,9 +69,7 @@ func hexToDecimal(s string) string {
 }
 
 func binToDecimal(s string) string {
-	// Parse s as a base-2 integer
-	// If parsing fails, return s unchanged
-	// Convert the result back to a decimal string and return it
+
 	parsedNum, err := strconv.ParseInt(s, 2, 64)
 	if err != nil {
 		return s
@@ -96,12 +80,7 @@ func processModifiers(words []string) []string {
 	result := make([]string, 0, len(words))
 
 	for i := 0; i < len(words); i++ {
-		// Check if current word is a modifier: (hex), (bin), (up), (low), (cap)
-		// If it is a modifier:
-		//   - Apply the correct transformation to the last word in result
-		//   - Do NOT add the modifier itself to result
-		// If it is not a modifier:
-		//   - Append it to result as-is
+
 		currentWord := words[i]
 		switch currentWord {
 		case "(hex)":
@@ -137,7 +116,7 @@ func processModifiers(words []string) []string {
 			if len(result) > 0 {
 				lastIdx := len(result) - 1
 				result[lastIdx] = capitalize(result[lastIdx])
-				// deprecated
+
 			}
 
 		case "(up,", "(low,", "(cap,":
@@ -226,12 +205,7 @@ func fixPunctuation(words []string) []string {
 	return result
 }
 func fixQuotes(words []string) []string {
-	// Iterate through words
-	// Track whether you are currently inside an open quote or not
-	// When you find a standalone ':
-	//   If no quote is open: mark the NEXT word as starting with '
-	//   If a quote is open: attach ' to the END of the previous word, close the quote
-	// Return the cleaned result ' i ali '
+
 	result := make([]string, 0, len(words))
 	quoteCount := 0
 	pendingQuote := ""
@@ -245,7 +219,7 @@ func fixQuotes(words []string) []string {
 					lastIdx := len(result) - 1
 					result[lastIdx] = result[lastIdx] + "'"
 				} else {
-					result = append(result, "'")
+					result = append(result, "''")
 				}
 			}
 		} else {
@@ -262,14 +236,6 @@ func fixQuotes(words []string) []string {
 
 }
 func fixArticles(words []string) []string {
-	// Copy the words slice so you do not modify the original
-
-	// Iterate through the copy (up to len-1 so you can always look ahead)
-	// If current word is "a" or "A":
-	//   Check if the next word starts with a vowel or 'h' (upper or lower)
-	//   If yes: replace with "an" or "An" to match the original casing
-
-	// Return the updated slice
 
 	result := make([]string, 0, len(words))
 	vowels := "aeiouhAEIOUH"
