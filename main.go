@@ -2,285 +2,284 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"unicode"
 )
 
-func main() {
+func normalizeModifiers(text string) string {
+	runes := []rune(text)
+	var result []rune
+	for i := 0; i < len(runes); {
+		if runes[i] != '(' {
+			result = append(result, runes[i])
+			i++
+			continue
+		}
+		if len(result) > 0 && result[len(result)-1] != ' ' {
+			result = append(result, ' ')
+		}
+		j := i + 1
+		for j < len(runes) && runes[j] != ')' {
+			j++
+		}
+		if j == len(runes) {
+			result = append(result, runes[i:]...)
+			break
+		}
+		content := make([]rune, 0, j-i)
+		for k := i + 1; k < j; k++ {
+			if !unicode.IsSpace(runes[k]) {
+				content = append(content, runes[k])
+			}
+		}
+		c := string(content)
+		switch {
+		case c == "hex", c == "bin", c == "low", c == "up", c == "cap":
+			result = append(result, '(')
+			result = append(result, content...)
+			result = append(result, ')')
+		case strings.HasPrefix(c, "up,"),
+			strings.HasPrefix(c, "low,"),
+			strings.HasPrefix(c, "cap,"):
+			idx := strings.IndexRune(c, ',')
+			if idx != -1 {
+				cmd := c[:idx]
+				num := c[idx+1:]
 
-	if len(os.Args) != 3 {
-		fmt.Println("Error : Invalid number of arguments")
-		return
+				if _, err := strconv.Atoi(num); err == nil {
+					result = append(result, '(')
+					result = append(result, []rune(cmd)...)
+					result = append(result, ',', ' ')
+					result = append(result, []rune(num)...)
+					result = append(result, ')')
+
+				} else {
+					result = append(result, runes[i:j+1]...)
+				}
+			}
+		default:
+			result = append(result, runes[i:j+1]...)
+		}
+		i = j + 1
+
 	}
+	return string(result)
+}
 
-	inputFile := os.Args[1]
-	inputText, err := readFile(inputFile)
-	if err != nil {
-		fmt.Println(" Error reading file : ", err)
-		return
+func formatPunctuation(text string) string {
+	var result []rune
+	runes := []rune(text)
+	puncs := ":;.,!?"
+	for i := 0; i < len(runes); i++ {
+		if strings.ContainsRune(puncs, runes[i]) {
+			for len(result) > 0 && result[len(result)-1] == ' ' {
+				result = result[:len(result)-1]
+			}
+			result = append(result, runes[i])
+			if i+1 < len(runes) && !strings.ContainsRune(puncs, runes[i+1]) && runes[i+1] != ' ' && runes[i+1] != '\'' && runes[i+1] != '"' { // len(runes) not (result)
+				result = append(result, ' ')
+			}
+		} else {
+
+			result = append(result, runes[i])
+		}
+	}
+	return string(result)
+
+}
+
+func formatSpecificQuote(text string, quote rune) string {
+	var result []rune
+	runes := []rune(text)
+	open := false
+	for i := 0; i < len(runes); i++ {
+		if runes[i] == quote {
+			if !open {
+				result = append(result, quote)
+				for i+1 < len(runes) && runes[i+1] == ' ' {
+					i++
+				}
+				open = true
+			} else {
+				for len(result) > 0 && result[len(result)-1] == ' ' {
+					result = result[:len(result)-1]
+				}
+				result = append(result, quote)
+				open = false
+			}
+		} else {
+
+			result = append(result, runes[i])
+		}
+	}
+	return string(result)
+}
+
+func formatQuotes(text string) string {
+	text = formatSpecificQuote(text, '\'')
+	text = formatSpecificQuote(text, '"')
+	return text
+}
+
+func applyModifiers(words []string) []string {
+	var result []string
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		switch w {
+		case "(hex)":
+			if len(result) > 0 {
+				result[len(result)-1] = hexToDecimal(result[len(result)-1])
+			}
+		case "(bin)":
+			if len(result) > 0 {
+				result[len(result)-1] = binToDecimal(result[len(result)-1])
+			}
+		case "(up)":
+			if len(result) > 0 {
+				result[len(result)-1] = strings.ToUpper(result[len(result)-1])
+			}
+		case "(low)":
+			if len(result) > 0 {
+				result[len(result)-1] = strings.ToLower(result[len(result)-1])
+			}
+		case "(cap)":
+			if len(result) > 0 {
+				result[len(result)-1] = capitalize(result[len(result)-1])
+			}
+		case "(up,", "(low,", "(cap,":
+			if i+1 < len(words) {
+				nextWord := words[i+1]
+
+				closeParenIdx := strings.IndexRune(nextWord, ')')
+
+				if closeParenIdx != -1 {
+
+					numStr := nextWord[:closeParenIdx]
+
+					punctuation := nextWord[closeParenIdx+1:]
+
+					count, err := strconv.Atoi(numStr)
+					if err == nil && count > 0 {
+						if count > len(result) {
+							count = len(result)
+						}
+						startIdx := len(result) - count
+						for j := startIdx; j < len(result); j++ {
+							switch w {
+							case "(up,":
+								result[j] = strings.ToUpper(result[j])
+							case "(low,":
+								result[j] = strings.ToLower(result[j])
+							case "(cap,":
+								result[j] = capitalize(result[j])
+							}
+						}
+						if len(punctuation) > 0 && len(result) > 0 {
+							result[len(result)-1] += punctuation
+						}
+						i++
+						continue
+					}
+				}
+
+				result = append(result, w)
+			} else {
+				result = append(result, w)
+			}
+		default:
+			result = append(result, w)
+		}
+	}
+	return result
+}
+
+func fixArticles(words []string) []string {
+	var result []string
+	vowels := "aeiouhAEIOUH"
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		if w == "a" || w == "A" || w == "an" || w == "An" {
+			if i+1 < len(words) {
+				nextWord := words[i+1]
+				if len(nextWord) > 0 {
+					firstLetter := -1
+					for j, r := range nextWord {
+						if unicode.IsLetter(r) {
+							firstLetter = j
+							break
+						}
+					}
+					if firstLetter != -1 {
+						if strings.ContainsRune(vowels, rune(nextWord[firstLetter])) {
+							if w == "a" || w == "an" {
+								w = "an"
+							} else {
+								w = "an"
+
+							}
+						} else {
+							if w == "a" || w == "an" {
+								w = "a"
+							} else {
+								w = "A"
+							}
+						}
+
+					}
+
+				}
+			}
+		}
+		result = append(result, w)
 
 	}
-
-	finalText := processText(inputText)
-
-	outputFile := os.Args[2]
-	err = writeFile(outputFile, finalText)
-	if err != nil {
-		fmt.Println("error writing file :", err)
-		return
-	}
-
+	return result
 }
 
-func readFile(filename string) (string, error) {
-
-	data, err := os.ReadFile(filename)
-	return string(data), err
-}
-
-func processText(text string) string {
-
-	words := strings.Fields(text)
-
-	processedWords := processModifiers(words)
-
-	processedWords = fixPunctuation(processedWords)
-
-	processedWords = fixQuotes(processedWords)
-
-	processedWords = fixArticles(processedWords)
-
-	return strings.Join(processedWords, " ")
-}
-
-func writeFile(filename string, content string) error {
-	err := os.WriteFile(filename, []byte(content), 0664)
-	return err
-}
 func hexToDecimal(s string) string {
-
 	parsedNum, err := strconv.ParseInt(s, 16, 64)
 	if err != nil {
+		fmt.Println(" Invalid hexadecimal : ", s)
 		return s
 	}
 	return strconv.FormatInt(parsedNum, 10)
 }
 
 func binToDecimal(s string) string {
-
 	parsedNum, err := strconv.ParseInt(s, 2, 64)
 	if err != nil {
+		fmt.Println(" Invalid binary : ", s)
 		return s
 	}
 	return strconv.FormatInt(parsedNum, 10)
 }
-func processModifiers(words []string) []string {
-	result := make([]string, 0, len(words))
-
-	for i := 0; i < len(words); i++ {
-
-		currentWord := words[i]
-		switch currentWord {
-		case "(hex)":
-
-			if len(result) > 0 {
-				lastIdx := len(result) - 1
-				result[lastIdx] = hexToDecimal(result[lastIdx])
-			}
-
-		case "(bin)":
-
-			if len(result) > 0 {
-				lastIdx := len(result) - 1
-				result[lastIdx] = binToDecimal(result[lastIdx])
-			}
-
-		case "(up)":
-
-			if len(result) > 0 {
-				lastIdx := len(result) - 1
-				result[lastIdx] = strings.ToUpper(result[lastIdx])
-			}
-
-		case "(low)":
-
-			if len(result) > 0 {
-				lastIdx := len(result) - 1
-				result[lastIdx] = strings.ToLower(result[lastIdx])
-			}
-
-		case "(cap)":
-
-			if len(result) > 0 {
-				lastIdx := len(result) - 1
-				result[lastIdx] = capitalize(result[lastIdx])
-
-			}
-
-		case "(up,", "(low,", "(cap,":
-
-			if i+1 < len(words) {
-				numStr := strings.TrimSuffix(words[i+1], ")")
-				count, err := strconv.Atoi(numStr)
-
-				if err != nil {
-
-					result = append(result, currentWord)
-					continue
-
-				}
-				if count <= 0 {
-					i++
-					continue
-				}
-				if count > len(result) {
-					count = len(result)
-				}
-				startIdx := len(result) - count
-				for j := startIdx; j < len(result); j++ {
-					switch currentWord {
-					case "(up,":
-
-						result[j] = strings.ToUpper(result[j])
-
-					case "(low,":
-
-						result[j] = strings.ToLower(result[j])
-
-					case "(cap,":
-
-						result[j] = capitalize(result[j])
-
-					}
-
-				}
-				i++
-
-			} else {
-				result = append(result, currentWord)
-			}
-
-		default:
-
-			result = append(result, currentWord)
-
-		}
-
-	}
-	return result
-}
-func fixPunctuation(words []string) []string {
-	result := make([]string, 0, len(words))
-	for _, word := range words {
-		if len(result) > 0 {
-			punctuation := ""
-			remainingWord := ""
-			for j, char := range word {
-
-				if strings.ContainsRune("!:;,.?", char) {
-					punctuation += string(char)
-				} else {
-					remainingWord += word[j:]
-					break
-				}
-			}
-			if punctuation != "" {
-				lastIdx := len(result) - 1
-				result[lastIdx] = result[lastIdx] + punctuation
-
-				if remainingWord != "" {
-					result = append(result, remainingWord)
-				}
-			} else {
-				result = append(result, word)
-			}
-		} else {
-			result = append(result, word)
-		}
-
-	}
-
-	return result
-}
-func fixQuotes(words []string) []string {
-
-	result := make([]string, 0, len(words))
-	quoteCount := 0
-	pendingQuote := ""
-	for _, word := range words {
-		if word == "'" {
-			quoteCount++
-			if quoteCount%2 != 0 {
-				pendingQuote = "'"
-			} else {
-				if len(result) > 0 {
-					lastIdx := len(result) - 1
-					result[lastIdx] = result[lastIdx] + "'"
-				} else {
-					result = append(result, "''")
-				}
-			}
-		} else {
-			if pendingQuote == "'" {
-				result = append(result, pendingQuote+word)
-				pendingQuote = ""
-			} else {
-				result = append(result, word)
-			}
-		}
-
-	}
-	return result
-
-}
-func fixArticles(words []string) []string {
-
-	result := make([]string, 0, len(words))
-	vowels := "aeiouhAEIOUH"
-	for i := 0; i < len(words); i++ {
-		currentWord := words[i]
-		switch currentWord {
-		case "a", "A":
-			if i < len(words)-1 {
-				nextWord := words[i+1]
-				if len(nextWord) > 0 {
-					firstChar := nextWord[0]
-					if strings.ContainsRune(vowels, rune(firstChar)) {
-						if currentWord == "a" {
-							result = append(result, "an")
-						} else {
-							result = append(result, "An")
-						}
-					} else {
-						result = append(result, currentWord)
-					}
-
-				} else {
-					result = append(result, currentWord)
-				}
-			} else {
-				result = append(result, currentWord)
-			}
-		default:
-
-			result = append(result, currentWord)
-
-		}
-	}
-	return result
-}
 
 func capitalize(s string) string {
-	if s == "" {
-		return s
+	if len(s) == 0 {
+		return ""
 	}
 	runes := []rune(s)
-
 	runes[0] = unicode.ToUpper(runes[0])
 	for i := 1; i < len(runes); i++ {
 		runes[i] = unicode.ToLower(runes[i])
 	}
 	return string(runes)
+}
+
+func processText(text string) string {
+	text = normalizeModifiers(text)
+
+	// 1. التنسيق على مستوى الـ string كامل زي ما تحب:
+	text = formatPunctuation(text)
+	text = formatQuotes(text)
+
+	// 2. تقسيم النص إلى كلمات:
+	words := strings.Fields(text)
+
+	// 3. تطبيق الـ Modifiers والـ fixArticles والـ slice نضيف:
+	words = applyModifiers(words)
+	words = fixArticles(words)
+
+	return strings.Join(words, " ")
 }
