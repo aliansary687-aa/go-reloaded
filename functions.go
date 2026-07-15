@@ -56,6 +56,7 @@ func normalizeModifiers(text string) string {
 
 				} else {
 					result = append(result, runes[i:j+1]...)
+
 				}
 			}
 		default:
@@ -121,73 +122,65 @@ func formatQuotes(text string) string {
 	text = formatSpecificQuote(text, '"')
 	return text
 }
-
 func applyModifiers(words []string) []string {
 	var result []string
 	for i := 0; i < len(words); i++ {
 		w := words[i]
-		switch w {
-		case "(hex)":
-			if len(result) > 0 {
-				result[len(result)-1] = hexToDecimal(result[len(result)-1])
-			}
-		case "(bin)":
-			if len(result) > 0 {
-				result[len(result)-1] = binToDecimal(result[len(result)-1])
-			}
-		case "(up)":
-			if len(result) > 0 {
-				result[len(result)-1] = strings.ToUpper(result[len(result)-1])
-			}
-		case "(low)":
-			if len(result) > 0 {
-				result[len(result)-1] = strings.ToLower(result[len(result)-1])
-			}
-		case "(cap)":
-			if len(result) > 0 {
-				result[len(result)-1] = capitalize(result[len(result)-1])
-			}
-		case "(up,", "(low,", "(cap,":
+
+		if strings.HasPrefix(w, "(up,") || strings.HasPrefix(w, "(low,") || strings.HasPrefix(w, "(cap,") {
 			if i+1 < len(words) {
 				nextWord := words[i+1]
-
-				closeParenIdx := strings.IndexRune(nextWord, ')')
-
-				if closeParenIdx != -1 {
-
-					numStr := nextWord[:closeParenIdx]
-
-					punctuation := nextWord[closeParenIdx+1:]
-
+				closeIdx := strings.Index(nextWord, ")")
+				if closeIdx != -1 {
+					numStr := nextWord[:closeIdx]
+					punct := nextWord[closeIdx+1:]
 					count, err := strconv.Atoi(numStr)
 					if err == nil && count > 0 {
 						if count > len(result) {
 							count = len(result)
 						}
-						startIdx := len(result) - count
-						for j := startIdx; j < len(result); j++ {
-							switch w {
-							case "(up,":
+						start := len(result) - count
+						for j := start; j < len(result); j++ {
+							if strings.Contains(w, "up") {
 								result[j] = strings.ToUpper(result[j])
-							case "(low,":
+							} else if strings.Contains(w, "low") {
 								result[j] = strings.ToLower(result[j])
-							case "(cap,":
+							} else {
 								result[j] = capitalize(result[j])
 							}
 						}
-						if len(punctuation) > 0 && len(result) > 0 {
-							result[len(result)-1] += punctuation
+						if punct != "" && len(result) > 0 {
+							result[len(result)-1] += punct
 						}
 						i++
 						continue
 					}
 				}
-
-				result = append(result, w)
-			} else {
-				result = append(result, w)
 			}
-		default:
+			result = append(result, w)
+		} else if strings.HasPrefix(w, "(") && strings.Contains(w, ")") {
+			closeIdx := strings.Index(w, ")")
+			mod := w[:closeIdx+1]
+			punct := w[closeIdx+1:]
+
+			if len(result) > 0 {
+				switch mod {
+				case "(hex)":
+					result[len(result)-1] = hexToDecimal(result[len(result)-1])
+				case "(bin)":
+					result[len(result)-1] = binToDecimal(result[len(result)-1])
+				case "(up)":
+					result[len(result)-1] = strings.ToUpper(result[len(result)-1])
+				case "(low)":
+					result[len(result)-1] = strings.ToLower(result[len(result)-1])
+				case "(cap)":
+					result[len(result)-1] = capitalize(result[len(result)-1])
+				}
+				if punct != "" {
+					result[len(result)-1] += punct
+				}
+			}
+		} else {
 			result = append(result, w)
 		}
 	}
@@ -270,14 +263,11 @@ func capitalize(s string) string {
 func processText(text string) string {
 	text = normalizeModifiers(text)
 
-	
 	text = formatPunctuation(text)
 	text = formatQuotes(text)
 
-	
 	words := strings.Fields(text)
 
-	
 	words = applyModifiers(words)
 	words = fixArticles(words)
 
