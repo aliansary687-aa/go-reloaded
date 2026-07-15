@@ -270,14 +270,14 @@ func capitalize(s string) string {
 func processText(text string) string {
 	text = normalizeModifiers(text)
 
-	// 1. التنسيق على مستوى الـ string كامل زي ما تحب:
+	
 	text = formatPunctuation(text)
 	text = formatQuotes(text)
 
-	// 2. تقسيم النص إلى كلمات:
+	
 	words := strings.Fields(text)
 
-	// 3. تطبيق الـ Modifiers والـ fixArticles والـ slice نضيف:
+	
 	words = applyModifiers(words)
 	words = fixArticles(words)
 
