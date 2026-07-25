@@ -42,7 +42,7 @@ func applyModifiers(words []string) []string {
 				numStr := strings.TrimSuffix(nextWord, ")")
 				count, err := strconv.Atoi(numStr)
 				if err != nil || count <= 0 {
-					result = append(result, nextWord)
+					result = append(result, w)
 					continue
 				}
 				if count > len(result) {
@@ -85,37 +85,38 @@ func isPunctuation(s string) bool {
 func formatPunctuation(words []string) []string {
 	result := make([]string, 0, len(words))
 	puncs := ":;.,!?"
-	var builder strings.Builder
 	for i := 0; i < len(words); i++ {
 		currentWord := words[i]
 		if isPunctuation(currentWord) {
 			if len(result) > 0 {
 				lastWord := result[len(result)-1]
 				result = result[:len(result)-1]
-				builder.WriteString(lastWord)
-				builder.WriteString(currentWord)
-				result = append(result, builder.String())
-				builder.Reset()
-
+				result = append(result, lastWord+currentWord)
 			} else {
-				result = append(result, words[i])
+				result = append(result, currentWord)
 			}
 
 		} else {
-			if len(result) > 0 && strings.ContainsRune(puncs, rune(currentWord[0])) {
+			idx := strings.IndexAny(currentWord, puncs)
+			if idx == -1 || idx == len(currentWord)-1 {
+				result = append(result, currentWord)
+				continue
+			} else if idx == 0 {
+				if len(result) > 0 {
+					lastWord := result[len(result)-1]
+					result = result[:len(result)-1]
+					result = append(result, lastWord+string(currentWord[0]))
+					remaining := currentWord[1:]
+					result = append(result, remaining)
 
-				lastWord := result[len(result)-1]
-				result = result[:len(result)-1]
-				builder.WriteString(lastWord)
-				builder.WriteString(string(currentWord[0]))
-				result = append(result, builder.String())
-				builder.Reset()
-				if currentWord != "" {
-					currentWord = currentWord[1:]
+				} else {
 					result = append(result, currentWord)
 				}
 			} else {
-				result = append(result, words[i])
+				withPun := currentWord[:idx+1]
+				result = append(result, withPun)
+				withoutPun := currentWord[idx+1:]
+				result = append(result, withoutPun)
 			}
 
 		}
@@ -123,20 +124,16 @@ func formatPunctuation(words []string) []string {
 	}
 	return result
 }
-
 func formatQuotes(words []string) []string {
 	result := make([]string, 0, len(words))
 	open := false
-	var builder strings.Builder
+
 	for i := 0; i < len(words); i++ {
 		if words[i] == "'" {
 			if !open {
 				if i+1 < len(words) {
 					nextWord := words[i+1]
-					builder.WriteString(words[i])
-					builder.WriteString(nextWord)
-					result = append(result, builder.String())
-					builder.Reset()
+					result = append(result, "'"+nextWord)
 					i++
 				} else {
 					result = append(result, "'")
@@ -147,10 +144,7 @@ func formatQuotes(words []string) []string {
 				if len(result) > 0 {
 					lastWord := result[len(result)-1]
 					result = result[:len(result)-1]
-					builder.WriteString(lastWord)
-					builder.WriteString(words[i])
-					result = append(result, builder.String())
-					builder.Reset()
+					result = append(result, lastWord+"'")
 
 				} else {
 					result = append(result, "'")
@@ -158,8 +152,17 @@ func formatQuotes(words []string) []string {
 				open = false
 			}
 		} else {
+			if strings.HasPrefix(words[i], "'") && !strings.HasSuffix(words[i], "'") {
+				result = append(result, words[i])
+				open = true
 
-			result = append(result, words[i])
+			} else if strings.HasSuffix(words[i], "'") && !strings.HasPrefix(words[i], "'") {
+				result = append(result, words[i])
+				open = false
+			} else {
+				result = append(result, words[i])
+			}
+
 		}
 	}
 	return result
@@ -236,4 +239,5 @@ func processText(text string) string {
 	words = formatQuotes(words)
 	words = fixArticles(words)
 	return strings.Join(words, " ")
+
 }
