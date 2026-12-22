@@ -4,6 +4,10 @@ A small text-processing tool: it reads a text file, applies the transformations 
 
 This was the 01Coding go-reloaded project.
 
+![Terminal demo: transforming sample.txt](docs/demo.gif)
+
+Transforms the included sample and prints the resulting file. [Watch the MP4](docs/demo.mp4).
+
 ## What it does
 
 It reads `input.txt`, looks for markers such as `(hex)`, `(up)` or `(low, 2)`, applies each one to the word or words before it, fixes punctuation, quotes and the articles `a`/`an`, and writes the result to `output.txt`.
