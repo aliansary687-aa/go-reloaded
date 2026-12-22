@@ -4,9 +4,9 @@ A small text-processing tool: it reads a text file, applies the transformations 
 
 This was the 01Coding go-reloaded project.
 
-![Terminal demo: transforming sample.txt](docs/demo.gif)
+![Terminal demo: read the sample, run Go-Reloaded, and inspect the output](docs/demo.gif)
 
-Transforms the included sample and prints the resulting file. [Watch the MP4](docs/demo.mp4).
+This 36-second demo shows the sample input, the command, and the resulting file. [Watch the MP4](docs/demo.mp4).
 
 ## What it does
 
