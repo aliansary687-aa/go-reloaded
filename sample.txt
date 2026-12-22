@@ -1,0 +1,5 @@
+Simply add 42 (hex) and 10 (bin) to the text .
+i have a apple and an hour to spare
+hello world (up) and THIS IS (low, 2) text
+she said ' hello there ' and left
+wait , what ! really ?
